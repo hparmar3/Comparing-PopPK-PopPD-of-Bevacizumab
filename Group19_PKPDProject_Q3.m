@@ -3,30 +3,64 @@ clc;
 clear;
 close all;
 
-% Load original model and its variables
-run('Stefanini_driver.m')
+%% Model variables
+% Index array
+n.VEGF_b = 1;
+n.VEGFR2_b = 2;
+n.VEGFVEGFR2_b = 3;
+n.Ab_b = 4;
+n.VEGFAb_b = 5;
+n.VEGF_t = 6;
+n.VEGFR2_t = 7;
+n.VEGFVEGFR2_t = 8;
+n.Ab_t = 9;
+n.VEGFAb_t = 10;
+n.VEGF_r = 11;
+n.VEGFR2_r = 12;
+n.VEGFVEGFR2_r = 13;
+n.Ab_r = 14;
+n.VEGFAb_r = 15;
 
-% Save model variables
-p_base = p;
-n_base = n;
-dose_base = dose;
-y0_base = y0;
-options_base = options;
-sstime_base = sstime;
-endtime_base = endtime;
+% Compartment volumes
+p.Vol_b = 5*.6; % 5 litres, 60% available
+p.Vol_t = 1*.611; % 1 litre, 61% available
+p.Vol_r = 40*.0816; % 40 litres, 8% available
 
-% Close the figures
-close all;
+p.kintR2  = 0.0168; %min-1
+p.kintVR2 = 0.0168;
 
-% Set AbEx = 1
-p_base.AbEx = 1;
+% Production
+p.konVR  = 6e-4; % pM-1 min-1 
+p.koffVR = 0.06; % min-1
 
-% Generate 100 virtual patients
+p.konVA  = 5.52e-6; % pM-1 min-1
+p.koffVA = 0.012;    % min-1
+
+% Compartmental transport
+p.k_bt = 4.12e-4; % min-1
+p.k_br = 3.19e-3; % min-1
+p.k_tb = 4.12e-4; % min-1
+p.k_rb = 3.19e-3+6.15e-4; % min-1; additional effect of lymphatic transport
+
+p.AbEx = 1;
+
+% Antibody dose
+dose = 10*70/150000000*1e12; % 10mg/kg * person size = 70 kg => 700 mg; MW = 150 kDa = 150,000,000 mg/mol
+
+% Initial conditions 
+y0 = zeros(15,1);
+sstime = 60*24*10;
+endtime = 60*24*21; 
+
+% Solver settings
+options = odeset('MaxStep',5e-2, 'AbsTol', 1e-5,'RelTol', 1e-5,'InitialStep', 1e-2);
+
+%% Generate 100 virtual patients
 N = 100;
 
 % Baseline means from the original model
-mean_kcl_A = p_base.kcl_A;
-mean_Vr = p_base.Vol_r;
+mean_kcl_A = p.kcl_A;
+mean_Vr = p.Vol_r;
 
 % Standard deviations
 SD_kcl_A = 0.45 * mean_kcl_A;
@@ -40,4 +74,65 @@ Vr_values = mean_Vr + SD_Vr * randn(N, 1);
 
 % Apply the lower limit of 10% baseline
 kcl_A_values = max(kcl_A_values, 0.10 * mean_kcl_A);
+Vr_values = max(Vr_values, 0.10 * mean_Vr);
 
+%% Set simulation time and storage
+t_post = (0:60:endtime_base)';
+t_days = t_post / (60 * 24);
+
+% Store results:
+% 1st dimension = time
+% 2nd dimension = molecule / state
+% 3rd dimension = patient
+Yall = zeros(length(t_post), 15, N);
+
+%% Simulate each virtual patient
+for i = 1:N
+    % Start with the original model parameters
+    p_patient = p;
+
+    % Assign sample parameters
+    p_patient.kcl_A = kcl_A_values(i);
+    p_patient.kcl_VA = kcl_A_values(i);
+    p_patient.Vol_r = Vr_values(i);
+
+    % Calculate steady state before antibody dosing
+    p_patient.AbEx = 1;
+
+    [~, Yss] = ode45( ...
+        @(t,y) VEGFAbeqns(t, y, p_patient, n), ...
+        [0 sstime], y0, options);
+
+    % Take the final steady-state concentrations
+    y0_patient = Yss(end, :)';
+
+    % Disable antibody transport
+    p_patient.AbEx = 0;
+
+    % Give the original antibody dose in blood
+    y0_patient(n.Ab_b) = ...
+        y0_patient(n.Ab_b) + dose / p_patient.Vol_b;
+
+    % Simulate 21 days after antibody adminstered
+    [~, Ypatient] = ode45( ...
+        @(t, y) VEGFAbeqns(t, y, p_patient, n), ...
+        t_post, y0_patient, options);
+
+    % Save results
+    Yall(:, :, i) = Ypatient;
+    fprint('Patient %d of %d completed \n', i, N);
+
+end
+
+%% Plot concentrations
+% Row = molecules
+% Columns = blood, tumor, body
+
+molecule_indices = [
+    n.VEGF_b, n.VEGF_t, n.VEGF_r;
+    n.VEFFR2_b, n.VEGFR2_t, n.VEGFR2_r;
+    n.Ab_b, n.Ab_t, n.Ab_r;
+    n.VEGFAb_b, n.VEGFAb_t, n.VEGFAb_r
+    ];
+
+molecule_names = {'Free VEGF' 'VEGFR2' 'Antibody' 'VEGF-antibody complex'}
