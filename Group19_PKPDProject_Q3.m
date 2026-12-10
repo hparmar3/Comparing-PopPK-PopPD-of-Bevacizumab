@@ -26,10 +26,25 @@ p.Vol_b = 5*.6; % 5 litres, 60% available
 p.Vol_t = 1*.611; % 1 litre, 61% available
 p.Vol_r = 40*.0816; % 40 litres, 8% available
 
+% Clearance and internalization
+p.kcl_V  = 0.0648; % min-1
+p.kcl_VA = 2.2e-5;
+p.kcl_A  = 2.2e-5;
+
 p.kintR2  = 0.0168; %min-1
 p.kintVR2 = 0.0168;
 
 % Production
+% parameters - production
+p.VEGFprod_b = 0;
+p.VEGFprod_t = 3; 
+p.VEGFprod_r = 10; 
+
+p.VEGFR2prod_b = 0; 
+p.VEGFR2prod_t = 2.85e2*p.kintR2; % p.VEGFR2prod_t = goal conc * p.kintR2
+p.VEGFR2prod_r = 2.2e3*p.kintR2; % p.VEGFR2prod_n = goal conc * p.kintR2
+
+% Binding
 p.konVR  = 6e-4; % pM-1 min-1 
 p.koffVR = 0.06; % min-1
 
@@ -77,7 +92,7 @@ kcl_A_values = max(kcl_A_values, 0.10 * mean_kcl_A);
 Vr_values = max(Vr_values, 0.10 * mean_Vr);
 
 %% Set simulation time and storage
-t_post = (0:60:endtime_base)';
+t_post = (0:60:endtime)';
 t_days = t_post / (60 * 24);
 
 % Store results:
@@ -120,7 +135,7 @@ for i = 1:N
 
     % Save results
     Yall(:, :, i) = Ypatient;
-    fprint('Patient %d of %d completed \n', i, N);
+    fprintf('Patient %d of %d completed\n', i, N);
 
 end
 
@@ -130,9 +145,58 @@ end
 
 molecule_indices = [
     n.VEGF_b, n.VEGF_t, n.VEGF_r;
-    n.VEFFR2_b, n.VEGFR2_t, n.VEGFR2_r;
+    n.VEGFR2_b, n.VEGFR2_t, n.VEGFR2_r;
     n.Ab_b, n.Ab_t, n.Ab_r;
     n.VEGFAb_b, n.VEGFAb_t, n.VEGFAb_r
     ];
 
-molecule_names = {'Free VEGF' 'VEGFR2' 'Antibody' 'VEGF-antibody complex'}
+molecule_names = {'Free VEGF' 'VEGFR2' 'Antibody' 'VEGF-antibody complex'};
+
+compartment_names = {'Blood' 'Tumor', 'Rest of body'};
+
+for m = 1:4
+    figure;
+
+    for c = 1:3
+        subplot(3, 1, c);
+
+        % Concentrations
+        patient_data = squeeze(Yall(:, molecule_indices(m, c), :));
+
+        % Percentiles
+        percentiles = prctile(patient_data, [10 50 90], 2);
+
+        lower = percentiles(:, 1);
+        median_value = percentiles(:, 2);
+        upper = percentiles(:, 3);
+
+        % Plot the 10th to 90th percentile range
+        fill([t_days; flipud(t_days)], ...
+            [lower; flippud(upper)], ...
+            [0.8 0.8 0.8], ...
+            'EdgeColor', 'none');
+
+        hold on;
+
+        % Plot median
+        plot(t_days, median_value, 'k', 'LineWidth', 2);
+
+        title([molecule_names{m} '-' compartment_names{c}]);
+        xlabel('Time After Antibody Dose (days)')
+        ylabel('Concentration (pM)');
+        legend('10th-90th percentile', 'Median');
+        grid on;
+
+    end
+end
+
+%% Display parameter summary
+fprintf('\nVirtual Patient Parameter Summary:\n');
+
+fprintf('Baseline kcl_A: %.6g min^-1\n', mean_kcl_A);
+fprintf('Sample mean kcl_A: %6g min^-1\n', mean(kcl_A_values));
+
+fprintf('Baseline Vr: %.6f L\n', mean_Vr);
+fprintf('Sample mean Vr: %6f L\n', mean(Vr_values));
+
+fprintf('\nAll 100 virtual patients simulated.\n');
