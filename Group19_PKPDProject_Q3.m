@@ -70,7 +70,7 @@ endtime = 60*24*21;
 % Solver settings
 options = odeset('MaxStep',5e-2, 'AbsTol', 1e-5,'RelTol', 1e-5,'InitialStep', 1e-2);
 
-%% Generate 100 virtual patients
+%% Generate 100 virtual patients or reload the dataset
 N = 100;
 
 % Baseline means from the original model
@@ -122,13 +122,15 @@ for i = 1:N
     y0_patient = Yss(end, :)';
 
     % Disable antibody transport
-    p_patient.AbEx = 0;
+    %p_patient.AbEx = 0;
+
+    % Keep antibody transport enabled after dosing
+    p_patient.AbEx = 1;
 
     % Give the original antibody dose in blood
-    y0_patient(n.Ab_b) = ...
-        y0_patient(n.Ab_b) + dose / p_patient.Vol_b;
+    y0_patient(n.Ab_b) = y0_patient(n.Ab_b) + dose / p_patient.Vol_b;
 
-    % Simulate 21 days after antibody adminstered
+    % Simulate 21 days after antibody administered
     [~, Ypatient] = ode45( ...
         @(t, y) VEGFAbeqns(t, y, p_patient, n), ...
         t_post, y0_patient, options);
@@ -138,6 +140,12 @@ for i = 1:N
     fprintf('Patient %d of %d completed\n', i, N);
 
 end
+
+% Save the complete dataset
+save('Q3_VirtualPatients.mat', 'Yall', 't_post', 't_days', 'kcl_A_values', 'Vr_values', 'N', 'mean_kcl_A', 'mean_Vr');
+
+% Load completed dataset
+load('Q3_VirtualPatients.mat');
 
 %% Plot concentrations
 % Row = molecules
@@ -152,13 +160,16 @@ molecule_indices = [
 
 molecule_names = {'Free VEGF' 'VEGFR2' 'Antibody' 'VEGF-antibody complex'};
 
-compartment_names = {'Blood' 'Tumor', 'Rest of body'};
+compartment_names = {'Blood' 'Tumor' 'Rest of body'};
+
+fig = figure('Name', 'Task 3 PopPK', 'Color', 'w');
 
 for m = 1:4
-    figure;
+    %figure;
 
     for c = 1:3
-        subplot(3, 1, c);
+        %subplot(3, 1, c);
+        subplot(4, 3, (m-1) * 3 + c);
 
         % Concentrations
         patient_data = squeeze(Yall(:, molecule_indices(m, c), :));
@@ -172,23 +183,35 @@ for m = 1:4
 
         % Plot the 10th to 90th percentile range
         fill([t_days; flipud(t_days)], ...
-            [lower; flippud(upper)], ...
+            [lower; flipud(upper)], ...
             [0.8 0.8 0.8], ...
             'EdgeColor', 'none');
 
         hold on;
 
         % Plot median
-        plot(t_days, median_value, 'k', 'LineWidth', 2);
+        plot(t_days, median_value, 'k', 'LineWidth', 1.8);
 
-        title([molecule_names{m} '-' compartment_names{c}]);
+        title([molecule_names{m} '-' compartment_names{c}], 'FontSize', 10);
         xlabel('Time After Antibody Dose (days)')
         ylabel('Concentration (pM)');
-        legend('10th-90th percentile', 'Median');
+        %legend('10th-90th percentile', 'Median');
         grid on;
+        box on;
+
+        % Show legend once
+        if m == 1 && c == 1
+            legend('10th-90th percentile', 'Median', 'Location', 'best');
+        end
 
     end
 end
+
+sgtitle('Population Pharmacokinetics: 100 Virtual Patients');
+
+% Save figure
+exportgraphics(fig, 'Task3_PopPK.png', 'Resolution', 300);
+savefig(fig, 'Task3_PopPK.fig');
 
 %% Display parameter summary
 fprintf('\nVirtual Patient Parameter Summary:\n');
