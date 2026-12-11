@@ -20,6 +20,6 @@ The script simulates 100 virtual patient with normally distributed variability i
 - `Task3_PopPK.png` - saved figure
 - `Task3_PopPK.png` - editable MATLAB figure
 
-**The saved MAT file can be loaded to reuse the simulation results without running all 100 patient simulations again, provided the scripts starts at the corresponding load option.
+**<i>The saved MAT file can be loaded to reuse the simulation results without running all 100 patient simulations again, provided the scripts starts at the corresponding load option.</i>
 
 ## Task 4
