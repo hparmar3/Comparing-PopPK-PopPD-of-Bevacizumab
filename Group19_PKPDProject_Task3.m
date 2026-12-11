@@ -155,7 +155,8 @@ molecule_indices = [
     n.VEGF_b, n.VEGF_t, n.VEGF_r;
     n.VEGFR2_b, n.VEGFR2_t, n.VEGFR2_r;
     n.Ab_b, n.Ab_t, n.Ab_r;
-    n.VEGFAb_b, n.VEGFAb_t, n.VEGFAb_r
+    n.VEGFAb_b, n.VEGFAb_t, n.VEGFAb_r;
+    n.VEGFVEGFR2_b, n.VEGFVEGFR2_t, n.VEGFVEGFR2_r;
     ];
 
 molecule_names = {'Free VEGF' 'VEGFR2' 'Antibody' 'VEGF-antibody complex'};
@@ -196,6 +197,8 @@ for m = 1:4
         xlabel('Time After Antibody Dose (days)')
         ylabel('Concentration (pM)');
         %legend('10th-90th percentile', 'Median');
+        %ylim([0, 1]);
+        %xlim([0, 21]);
         grid on;
         box on;
 
@@ -207,6 +210,7 @@ for m = 1:4
     end
 end
 
+set(fig, 'Position', [100 100 1600 1400]);
 sgtitle('Population Pharmacokinetics: 100 Virtual Patients');
 
 % Save figure
