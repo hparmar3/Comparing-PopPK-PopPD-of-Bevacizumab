@@ -37,3 +37,5 @@ The script simulates 100 patients, each with its own tumor VEGF and VEGFR2 produ
 <b> Saved outputs </b>
 - `Q4_VirtualPatients.mat` - contains the simulated concentration data and patient-specific production rates
 - `Task4_PopPD.png` - saved figure
+
+**<i>Set `runSimulation = false` at the top of the script to load `Q4_VirtualPatients.mat` instead of running all 100 patient simulations again.</i>**
